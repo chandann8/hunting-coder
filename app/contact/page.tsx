@@ -3,18 +3,60 @@
 
 import { useState } from "react";
 
+type FormStatus = "idle" | "submitting" | "success" | "error";
+
 export default function ContactPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [status, setStatus] = useState<FormStatus>("idle");
+  const [feedback, setFeedback] = useState("");
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
-    setName("");
-    setEmail("");
-    setMessage("");
+    setStatus("submitting");
+    setFeedback("");
+
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+      setStatus("error");
+      setFeedback("Please fill in all fields.");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          message: trimmedMessage,
+        }),
+      });
+
+      const data = (await res.json()) as { message?: string; error?: string };
+
+      if (!res.ok) {
+        setStatus("error");
+        setFeedback(data.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+
+      setStatus("success");
+      setFeedback(
+        data.message ?? "Thanks for reaching out! Your message has been received."
+      );
+      setName("");
+      setEmail("");
+      setMessage("");
+    } catch {
+      setStatus("error");
+      setFeedback("Network error. Please check your connection and try again.");
+    }
   };
 
   return (
@@ -31,9 +73,15 @@ export default function ContactPage() {
           below.
         </p>
 
-        {submitted && (
+        {status === "success" && (
           <div className="mb-6 rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-3 text-sm text-sky-300">
-            Thanks for reaching out! Your message has been received.
+            {feedback}
+          </div>
+        )}
+
+        {status === "error" && (
+          <div className="mb-6 rounded-md border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+            {feedback}
           </div>
         )}
 
@@ -52,7 +100,8 @@ export default function ContactPage() {
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
               required
-              className="w-full rounded-md bg-slate-900 border border-slate-800 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
+              disabled={status === "submitting"}
+              className="w-full rounded-md bg-slate-900 border border-slate-800 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:opacity-60"
             />
           </div>
 
@@ -70,7 +119,8 @@ export default function ContactPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="w-full rounded-md bg-slate-900 border border-slate-800 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
+              disabled={status === "submitting"}
+              className="w-full rounded-md bg-slate-900 border border-slate-800 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:opacity-60"
             />
           </div>
 
@@ -88,15 +138,17 @@ export default function ContactPage() {
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Write your message here..."
               required
-              className="w-full rounded-md bg-slate-900 border border-slate-800 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
+              disabled={status === "submitting"}
+              className="w-full rounded-md bg-slate-900 border border-slate-800 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:opacity-60"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full sm:w-auto bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold px-6 py-2.5 rounded-md transition-colors cursor-pointer"
+            disabled={status === "submitting"}
+            className="w-full sm:w-auto bg-sky-400 hover:bg-sky-300 disabled:opacity-60 text-slate-950 font-semibold px-6 py-2.5 rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
-            Send Message
+            {status === "submitting" ? "Sending..." : "Send Message"}
           </button>
         </form>
       </section>
